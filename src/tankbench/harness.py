@@ -48,7 +48,6 @@ def apply_patch(dest: Path, patch_path: Path) -> None:
                 f"-p{p_level}",
                 "--ignore-space-change",
                 "--ignore-whitespace",
-                "--unsafe-paths",
                 "-",
             ],
             input=patch_bytes,
@@ -83,10 +82,15 @@ def copy_patient(
     if overlay:
         prune_file = overlay / ".prune"
         if prune_file.exists():
+            dest_root = dest.resolve()
             for line in prune_file.read_text(encoding="utf-8").splitlines():
                 line = line.strip()
                 if line and not line.startswith("#"):
-                    target = dest / line
+                    target = (dest_root / line).resolve()
+                    if not target.is_relative_to(dest_root):
+                        raise ValueError(
+                            f".prune entry escapes the graded copy: {line}"
+                        )
                     if target.is_dir():
                         shutil.rmtree(target, ignore_errors=True)
                     elif target.is_file():
